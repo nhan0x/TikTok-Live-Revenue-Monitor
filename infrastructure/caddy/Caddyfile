@@ -1,0 +1,20 @@
+{
+	email {$ACME_EMAIL}
+}
+
+# n8n editor + webhooks
+{$N8N_DOMAIN} {
+	encode gzip
+	reverse_proxy n8n:5678
+}
+
+# Backend: only public routes are exposed. /internal/* is for n8n over the
+# Docker network and must never be reachable from the internet.
+{$API_DOMAIN} {
+	encode gzip
+
+	@internal path /internal/*
+	respond @internal 404
+
+	reverse_proxy backend:3000
+}
