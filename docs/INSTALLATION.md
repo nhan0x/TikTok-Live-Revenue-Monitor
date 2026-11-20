@@ -23,7 +23,11 @@ Create two **A records** that point to the VPS IP, for example `n8n.yourdomain.c
 sudo apt update && sudo apt -y upgrade
 curl -fsSL https://get.docker.com | sudo sh
 sudo usermod -aG docker $USER   # log out and back in afterwards
-sudo ufw allow OpenSSH && sudo ufw allow 80,443/tcp && sudo ufw allow 443/udp && sudo ufw enable
+sudo ufw status   # if already active, ports 80/443 are probably open for the existing Nginx
+```
+Only enable ufw if it is not active yet, and **always allow OpenSSH first** so you don't lock yourself out:
+```bash
+sudo ufw allow OpenSSH && sudo ufw allow 80,443/tcp && sudo ufw enable
 ```
 
 Swap is a safety net for a 4 GiB box. Skip this step if the VPS already has swap:
@@ -53,6 +57,27 @@ nano .env
 ```bash
 docker compose -f infrastructure/docker-compose.yml --env-file .env up -d --build
 ```
+
+## 5b. Reverse proxy and HTTPS
+
+**The current VPS already runs Nginx on ports 80/443.** The stack therefore does **not** start Caddy. The host's Nginx proxies to the containers instead:
+- n8n listens on `127.0.0.1:5678`
+- the backend listens on `127.0.0.1:3000`
+
+Both are bound to localhost only, so they are not reachable from the internet directly.
+
+```bash
+sudo cp infrastructure/nginx/tiktok-monitor.conf /etc/nginx/sites-available/
+sudo ln -s /etc/nginx/sites-available/tiktok-monitor.conf /etc/nginx/sites-enabled/
+sudo nginx -t && sudo systemctl reload nginx
+sudo apt install -y certbot python3-certbot-nginx   # skip if certbot already installed
+sudo certbot --nginx -d n8n.forestbooking.name.vn -d api.forestbooking.name.vn
+```
+
+- `nginx -t` must print `syntax is ok` before you reload. A broken config could take down the existing websites.
+- Certbot only touches the two `server` blocks for these subdomains.
+
+*Fresh VPS with nothing on 80/443:* skip Nginx and add `--profile caddy` to the `up` command instead.
 
 ## 6. Verify
 ```bash
