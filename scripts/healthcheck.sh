@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Verify the stack after `up -d`. Run from the repo root on the VPS.
 set -uo pipefail
+cd "$(dirname "$0")/.."
+command -v docker >/dev/null || { echo "Docker is not installed. Run this on the VPS after installing Docker (docs/INSTALLATION.md step 2)."; exit 1; }
+[ -f .env ] || { echo "No .env in $(pwd). Run: cp .env.example .env  and fill it in (docs/INSTALLATION.md step 4)."; exit 1; }
 COMPOSE="docker compose -f infrastructure/docker-compose.yml --env-file .env"
 set -a; . ./.env; set +a
 fail=0
